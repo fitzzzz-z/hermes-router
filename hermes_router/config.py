@@ -340,15 +340,16 @@ def load_app_config(models_path: str | Path, routing_path: str | Path) -> AppCon
 
 
 def load_env_file_strict(env_path: str | Path) -> dict[str, str]:
-    """Load KEY=VALUE secrets from a local 0600 file owned by current user."""
+    """Load KEY=VALUE secrets from a local 0600 file owned by current user (POSIX check skipped on Windows)."""
     p = Path(env_path)
     if not p.is_file():
         raise ConfigError(f"Env file not found: {p}")
-    st = p.stat()
-    if hasattr(os, "getuid") and st.st_uid != os.getuid():
-        raise ConfigError(f"Env file {p} is not owned by current user")
-    if stat.S_IMODE(st.st_mode) & 0o077:
-        raise ConfigError(f"Env file {p} permissions too open (must be 0600)")
+    if os.name != "nt":
+        st = p.stat()
+        if hasattr(os, "getuid") and st.st_uid != os.getuid():
+            raise ConfigError(f"Env file {p} is not owned by current user")
+        if stat.S_IMODE(st.st_mode) & 0o077:
+            raise ConfigError(f"Env file {p} permissions too open (must be 0600)")
     loaded: dict[str, str] = {}
     for line in p.read_text(encoding="utf-8").splitlines():
         s = line.strip()
