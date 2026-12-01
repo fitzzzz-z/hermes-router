@@ -49,7 +49,7 @@ class SecretScrubber:
         ),
         (
             "bearer_token",
-            re.compile(r"(?i)\bBearer\s+[A-Za-z0-9\-._~+/]+=*"),
+            re.compile(r"(?i)\bBearer\s+[A-Za-z0-9\-._~+/]{12,}=*"),
         ),
         (
             "kv_secret",
