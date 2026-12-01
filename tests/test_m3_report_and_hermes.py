@@ -207,7 +207,13 @@ class TestM3ReportAndHermes(unittest.TestCase):
                 ]
             )
         self.assertEqual(rc2, 0)
-        self.assertIn("账本逐笔复算对账", buf_md.getvalue())
+        md_out = buf_md.getvalue()
+        self.assertIn("账本逐笔复算对账", md_out)
+        # Escalated model (balanced_coder on code_edit entered at attempt 3) must show N/A, not 0.0%
+        self.assertIn("| `code_edit` | `balanced_coder` | `balanced` | 1 | 100.0% | N/A |", md_out)
+        # No scientific notation like 0E-8 in formatted report output
+        self.assertNotIn("0E-8", md_out)
+        self.assertNotIn("0E-8", buf_json.getvalue())
 
     def test_pre_push_repository_hygiene_and_secret_scan(self) -> None:
         """Verify zero real secrets, zero host home paths, and no tracked runtime artifacts."""

@@ -121,15 +121,15 @@ def _cmd_run(args: argparse.Namespace) -> int:
             "run_id": res.run_id,
             "status": res.status,
             "snapshot_prefix_sha256": res.snapshot_prefix_sha256,
-            "total_cost_usd": str(res.total_cost_usd),
-            "baseline_frontier_cost_usd": str(res.baseline_frontier_cost_usd),
+            "total_cost_usd": format(res.total_cost_usd, "f"),
+            "baseline_frontier_cost_usd": format(res.baseline_frontier_cost_usd, "f"),
             "nodes": {
                 nid: {
                     "status": nr.status,
                     "final_model_id": nr.final_model_id,
                     "attempts": nr.attempts,
                     "escalations": nr.escalations,
-                    "cost_usd": str(nr.cost_usd),
+                    "cost_usd": format(nr.cost_usd, "f"),
                 }
                 for nid, nr in res.node_results.items()
             },

@@ -11,6 +11,14 @@ PCT_QUANT = Decimal("0.1")
 COST_QUANT = Decimal("0.00000001")
 
 
+def _fmt_usd(val: Decimal) -> str:
+    return format(val.quantize(COST_QUANT, rounding=ROUND_HALF_UP), "f")
+
+
+def _fmt_pct(val: Decimal | None) -> str:
+    return "N/A" if val is None else f"{val}%"
+
+
 @dataclass(frozen=True)
 class ModelTaskSummary:
     task_type: str
@@ -21,7 +29,7 @@ class ModelTaskSummary:
     pass_rate_pct: Decimal
     first_try_total: int
     first_try_pass: int
-    first_pass_rate_pct: Decimal
+    first_pass_rate_pct: Decimal | None
     total_cost_usd: Decimal
     avg_cost_usd: Decimal
     avg_latency_ms: Decimal
@@ -56,15 +64,15 @@ class ROIReport:
             "escalated_nodes": self.escalated_nodes,
             "escalation_rate_pct": str(self.escalation_rate_pct),
             "total_attempts": self.total_attempts,
-            "worker_cost_usd": str(self.worker_cost_usd),
-            "review_cost_usd": str(self.review_cost_usd),
-            "total_all_cost_usd": str(self.total_all_cost_usd),
-            "baseline_frontier_cost_usd": str(self.baseline_frontier_cost_usd),
-            "saved_vs_frontier_usd": str(self.saved_vs_frontier_usd),
+            "worker_cost_usd": _fmt_usd(self.worker_cost_usd),
+            "review_cost_usd": _fmt_usd(self.review_cost_usd),
+            "total_all_cost_usd": _fmt_usd(self.total_all_cost_usd),
+            "baseline_frontier_cost_usd": _fmt_usd(self.baseline_frontier_cost_usd),
+            "saved_vs_frontier_usd": _fmt_usd(self.saved_vs_frontier_usd),
             "saved_vs_frontier_pct": str(self.saved_vs_frontier_pct),
             "worker_first_pass_rate_pct": str(self.worker_first_pass_rate_pct),
             "ledger_reconciled": self.ledger_reconciled,
-            "reconciliation_diff_usd": str(self.reconciliation_diff_usd),
+            "reconciliation_diff_usd": _fmt_usd(self.reconciliation_diff_usd),
             "by_model_and_task": [
                 {
                     "task_type": r.task_type,
@@ -73,9 +81,9 @@ class ROIReport:
                     "attempts": r.attempts,
                     "pass_count": r.pass_count,
                     "pass_rate_pct": str(r.pass_rate_pct),
-                    "first_pass_rate_pct": str(r.first_pass_rate_pct),
-                    "total_cost_usd": str(r.total_cost_usd),
-                    "avg_cost_usd": str(r.avg_cost_usd),
+                    "first_pass_rate_pct": str(r.first_pass_rate_pct) if r.first_pass_rate_pct is not None else None,
+                    "total_cost_usd": _fmt_usd(r.total_cost_usd),
+                    "avg_cost_usd": _fmt_usd(r.avg_cost_usd),
                     "avg_latency_ms": str(r.avg_latency_ms),
                 }
                 for r in self.by_model_and_task
@@ -88,9 +96,9 @@ class ROIReport:
             f"# hermes-router ROI & 实绩报表（{scope}）",
             "",
             f"- **运行批次**：{self.runs_count} 次（成功 {self.success_runs} 次）｜**总节点**：{self.total_nodes}（升级节点 {self.escalated_nodes}，升级率 {self.escalation_rate_pct}%）",
-            f"- **实际总花费（Worker + Review）**：`${self.total_all_cost_usd}`（其中 Worker `${self.worker_cost_usd}`，独立评审 `${self.review_cost_usd}`）",
-            f"- **全顶配基线估算**：`${self.baseline_frontier_cost_usd}`｜**节省**：`${self.saved_vs_frontier_usd}`（`{self.saved_vs_frontier_pct}%`）",
-            f"- **Worker 一次通过率**：`{self.worker_first_pass_rate_pct}%`｜**账本逐笔复算对账**：`{'OK' if self.ledger_reconciled else 'MISMATCH'}`（差额 `${self.reconciliation_diff_usd}`）",
+            f"- **实际总花费（Worker + Review）**：`${_fmt_usd(self.total_all_cost_usd)}`（其中 Worker `${_fmt_usd(self.worker_cost_usd)}`，独立评审 `${_fmt_usd(self.review_cost_usd)}`）",
+            f"- **全顶配基线估算**：`${_fmt_usd(self.baseline_frontier_cost_usd)}`｜**节省**：`${_fmt_usd(self.saved_vs_frontier_usd)}`（`{self.saved_vs_frontier_pct}%`）",
+            f"- **Worker 一次通过率**：`{self.worker_first_pass_rate_pct}%`｜**账本逐笔复算对账**：`{'OK' if self.ledger_reconciled else 'MISMATCH'}`（差额 `${_fmt_usd(self.reconciliation_diff_usd)}`）",
             "",
             "| 任务类型 | 模型 | 档位 | 调用次数 | 通过率 | 一次通过率 | 总花费 (USD) | 均次花费 (USD) | 均延迟 (ms) |",
             "|---|---|---|---:|---:|---:|---:|---:|---:|",
@@ -98,8 +106,8 @@ class ROIReport:
         for r in self.by_model_and_task:
             lines.append(
                 f"| `{r.task_type}` | `{r.model_id}` | `{r.tier}` | {r.attempts} | "
-                f"{r.pass_rate_pct}% | {r.first_pass_rate_pct}% | {r.total_cost_usd} | "
-                f"{r.avg_cost_usd} | {r.avg_latency_ms} |"
+                f"{r.pass_rate_pct}% | {_fmt_pct(r.first_pass_rate_pct)} | {_fmt_usd(r.total_cost_usd)} | "
+                f"{_fmt_usd(r.avg_cost_usd)} | {r.avg_latency_ms} |"
             )
         return "\n".join(lines) + "\n"
 
@@ -220,7 +228,7 @@ def generate_roi_report(db_path: str | Path, run_id: str | None = None) -> ROIRe
                     pass_rate_pct=_pct(Decimal(p_cnt), Decimal(atts)),
                     first_try_total=ft,
                     first_try_pass=fp,
-                    first_pass_rate_pct=_pct(Decimal(fp), Decimal(ft)),
+                    first_pass_rate_pct=_pct(Decimal(fp), Decimal(ft)) if ft > 0 else None,
                     total_cost_usd=csum,
                     avg_cost_usd=avg_c,
                     avg_latency_ms=avg_l,

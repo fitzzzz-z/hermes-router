@@ -31,6 +31,8 @@ class VerificationResult:
     reviewer_model_id: str | None = None
     reviewer_usage: TokenUsage | None = None
     reviewer_cost_usd: Decimal = Decimal("0")
+    reviewer_latency_ms: int = 0
+    reviewer_call_ok: bool = True
     degraded_same_model: bool = False
 
 
@@ -179,6 +181,8 @@ class HybridVerifier:
                     summary=f"Independent reviewer gateway failure: {exc}",
                     issues=(f"reviewer_error:{exc}",),
                     reviewer_model_id=choice.model.model_id,
+                    reviewer_latency_ms=0,
+                    reviewer_call_ok=False,
                     degraded_same_model=degraded,
                 )
 
@@ -198,6 +202,8 @@ class HybridVerifier:
                     reviewer_model_id=resp.model_id,
                     reviewer_usage=resp.usage,
                     reviewer_cost_usd=rev_cost,
+                    reviewer_latency_ms=resp.latency_ms,
+                    reviewer_call_ok=True,
                     degraded_same_model=degraded,
                 )
             return VerificationResult(
@@ -208,6 +214,8 @@ class HybridVerifier:
                 reviewer_model_id=resp.model_id,
                 reviewer_usage=resp.usage,
                 reviewer_cost_usd=rev_cost,
+                reviewer_latency_ms=resp.latency_ms,
+                reviewer_call_ok=True,
                 degraded_same_model=degraded,
             )
 
@@ -352,9 +360,18 @@ class WorktreeNodeExecutor:
             snapshot_prefix=ctx.snapshot.rendered_prefix,
         )
 
-        # Record independent reviewer call in memory ledger if executed
-        if vres.reviewer_model_id and vres.reviewer_usage is not None:
+        # Record independent reviewer call in memory ledger if executed.
+        # Reviewer's own outcome is PASS whenever it returned a valid verdict (even when it rejects a buggy patch!),
+        # so catching worker bugs never penalizes the reviewer's empirical stats.
+        if vres.reviewer_model_id and (vres.reviewer_usage is not None or not vres.reviewer_call_ok):
             rev_spec = self._registry.get(vres.reviewer_model_id)
+            rev_usage = vres.reviewer_usage or TokenUsage(0, 0, 0)
+            rev_outcome = "PASS" if vres.reviewer_call_ok else "API_ERROR"
+            rev_note = (
+                f"verdict={'PASS' if vres.passed else 'FAIL'}: {vres.summary}"
+                if not vres.passed
+                else ""
+            )
             self._memory.record_attempt(
                 DispatchAttempt(
                     run_id=ctx.run_id,
@@ -363,13 +380,13 @@ class WorktreeNodeExecutor:
                     attempt_no=ctx.attempt_no,
                     model_id=rev_spec.model_id,
                     tier=rev_spec.tier,
-                    input_tokens=vres.reviewer_usage.input_tokens,
-                    cached_tokens=vres.reviewer_usage.cached_tokens,
-                    output_tokens=vres.reviewer_usage.output_tokens,
+                    input_tokens=rev_usage.input_tokens,
+                    cached_tokens=rev_usage.cached_tokens,
+                    output_tokens=rev_usage.output_tokens,
                     cost_usd=vres.reviewer_cost_usd,
-                    latency_ms=0,
-                    outcome="PASS" if vres.passed else "VERIFY_FAIL",
-                    error_summary="" if vres.passed else vres.summary,
+                    latency_ms=vres.reviewer_latency_ms,
+                    outcome=rev_outcome,
+                    error_summary=rev_note,
                 )
             )
 

@@ -171,8 +171,85 @@ class TestWorktreeAndVerifier(unittest.TestCase):
                 self.assertEqual(res.reviewer_model_id, "frontier_reasoner")
                 self.assertNotEqual(res.reviewer_model_id, "balanced_coder")
                 self.assertFalse(res.degraded_same_model)
+                self.assertTrue(res.reviewer_call_ok)
+                self.assertGreaterEqual(res.reviewer_latency_ms, 0)
             finally:
                 self.wt_mgr.cleanup_worktree(wt.path, wt.branch, remove_branch=True)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_gate_c_rejection_records_reviewer_pass_and_latency(self) -> None:
+        """Catching a buggy worker patch must NOT penalize the reviewer's own outcome in model_stats."""
+        import time as _time
+        from hermes_router.router import ExecutionContext
+        from hermes_router.verifier import WorktreeNodeExecutor
+
+        class RejectReviewHandler(BaseHTTPRequestHandler):
+            def do_POST(self) -> None:
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])).decode("utf-8"))
+                user_msg = json.loads(body["messages"][-1]["content"])
+                if user_msg.get("role") == "independent_code_review":
+                    _time.sleep(0.015)
+                    content = '{"verdict": "FAIL", "issues": ["missing edge case"]}'
+                else:
+                    content = json.dumps(
+                        {"summary": "edit", "edits": [{"path": "src/a.py", "content": "def add(x, y):\n    return x + y\n"}]}
+                    )
+                resp = json.dumps(
+                    {
+                        "model": body["model"],
+                        "choices": [{"message": {"content": content}}],
+                        "usage": {"prompt_tokens": 300, "completion_tokens": 40},
+                    }
+                ).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(resp)))
+                self.end_headers()
+                self.wfile.write(resp)
+
+            def log_message(self, format: str, *args) -> None:
+                return
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), RejectReviewHandler)
+        port = srv.server_address[1]
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            m_toml = (ROOT / "config/models.example.toml").read_text(encoding="utf-8")
+            m_toml = m_toml.replace("https://openrouter.ai/api/v1", f"http://127.0.0.1:{port}/v1")
+            m_toml = m_toml.replace("https://api.example.com/v1", f"http://127.0.0.1:{port}/v1")
+            m_path = self.td / "m_rej.toml"
+            m_path.write_text(m_toml, encoding="utf-8")
+            cfg2 = load_app_config(m_path, ROOT / "config/routing.example.toml")
+            reg2 = ModelRegistry(cfg2.models_cfg)
+            router2 = CostRouter(reg2, cfg2, self.mem)
+            gw = OpenAICompatGateway(reg2, backoff_base_seconds=0.0)
+            verifier = HybridVerifier(cfg2, reg2, router2, gateway=gw)
+            base = self.wt_mgr.head_commit()
+            self.mem.start_run("r-rej", str(self.repo), "dag", Decimal("2.00"), [])
+            exec_fn = WorktreeNodeExecutor(self.wt_mgr, base, gw, verifier, reg2, self.mem)
+            out = asyncio.run(
+                exec_fn(
+                    ExecutionContext(
+                        run_id="r-rej",
+                        node=self._sample_node(),
+                        model=reg2.get("fast_cheap_coder"),
+                        attempt_no=1,
+                        snapshot=self.mem.freeze_snapshot(),
+                        prefetched_memories=(),
+                        previous_feedback="",
+                    )
+                )
+            )
+            self.assertEqual(out.outcome, "VERIFY_FAIL")
+            # Reviewer caught the bug -> reviewer's own code_review stat MUST be 100% PASS with real latency > 0!
+            rev_stats = self.mem.get_model_stats("code_review")
+            self.assertIn("balanced_coder", rev_stats)
+            self.assertEqual(rev_stats["balanced_coder"].pass_count, 1)
+            self.assertEqual(rev_stats["balanced_coder"].pass_rate, Decimal("1"))
+            self.assertGreater(rev_stats["balanced_coder"].avg_latency_ms, Decimal("0"))
         finally:
             srv.shutdown()
             srv.server_close()
