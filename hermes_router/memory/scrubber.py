@@ -68,10 +68,17 @@ class SecretScrubber:
         for name, pattern in self._RULES:
             if name == "kv_secret":
                 def _repl(m: re.Match[str], rname: str = name) -> str:
-                    val = m.group(2)
+                    prefix, val, suffix = m.group(1), m.group(2), m.group(3)
                     if val.startswith("[REDACTED:"):
                         return m.group(0)
-                    return f"{m.group(1)}[REDACTED:{rname}]{m.group(3)}"
+                    # Skip unquoted code expressions like `api_key = self._resolve_api_key(...)`
+                    quoted = prefix.endswith(("'", '"')) and suffix in ("'", '"')
+                    if not quoted and (
+                        val.startswith(("self.", "cls.", "os.", "cfg.", "env.", "args."))
+                        or (m.end() < len(out) and out[m.end()] == "(")
+                    ):
+                        return m.group(0)
+                    return f"{prefix}[REDACTED:{rname}]{suffix}"
 
                 new_out, count = pattern.subn(_repl, out)
                 # Only count actual redactions
