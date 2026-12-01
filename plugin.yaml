@@ -1,0 +1,88 @@
+manifest_version: 2
+name: hermes-router
+label: Hermes Router
+version: 0.2.0
+kind: standalone
+description: >-
+  Cost-aware multi-model DAG task router, parallel Git worktree dispatcher,
+  3-gate heterogeneous verifier, and empirical SQLite memory layer.
+  Adds per-tier model slots to Hermes Auxiliary Models settings and exposes
+  routing policy knobs in Plugin Settings.
+author: fitzzzz-z
+license: MIT
+homepage: https://github.com/fitzzzz-z/hermes-router
+tags:
+  - routing
+  - multi-model
+  - dag
+  - cost-optimization
+  - verification
+platforms:
+  - macos
+  - linux
+  - windows
+provides_tools:
+  - router_plan_check
+  - router_dispatch
+  - router_report
+config_schema:
+  run_budget_usd:
+    type: number
+    default: 1.5
+    description: "Hard USD budget ceiling per multi-node DAG run (enforced by concurrent reservation lock)."
+  default_node_budget_usd:
+    type: number
+    default: 0.25
+    description: "Default per-node USD budget when a DAG node omits budget_usd."
+  max_parallel_nodes:
+    type: integer
+    default: 3
+    description: "Maximum concurrent Git worktree workers per DAG run."
+  max_same_tier_retries:
+    type: integer
+    default: 1
+    description: "Retries within the same tier before escalating to the next tier."
+  max_tier_escalations:
+    type: integer
+    default: 2
+    description: "Maximum upward tier escalations per node."
+  min_files_for_dag:
+    type: integer
+    default: 2
+    description: "Gatekeeper threshold: tasks touching fewer files stay direct single-model."
+  min_prompt_chars_for_dag:
+    type: integer
+    default: 240
+    description: "Gatekeeper threshold: short prompts below this length stay direct single-model."
+  min_estimated_subtasks_for_dag:
+    type: integer
+    default: 2
+    description: "Gatekeeper threshold: tasks with fewer subtasks stay direct single-model."
+  enable_independent_llm_review:
+    type: boolean
+    default: true
+    description: "Gate C: run an independent LLM adversarial review after deterministic checks."
+  require_distinct_reviewer:
+    type: boolean
+    default: true
+    description: "Gate C: forbid the worker model from reviewing its own patch."
+  pass_rate_floor:
+    type: number
+    default: 0.55
+    description: "Empirical pass-rate floor; tiers below this after min_samples auto-deprioritize."
+  min_samples_for_empirical:
+    type: integer
+    default: 3
+    description: "Minimum historical attempts before empirical pass rate adjusts routing."
+  models_config_path:
+    type: string
+    default: ""
+    description: "Optional external models.toml path (leave empty to use Hermes Auxiliary Models UI slots)."
+  routing_config_path:
+    type: string
+    default: ""
+    description: "Optional external routing.toml path (leave empty to use Plugin Settings above)."
+  state_dir:
+    type: string
+    default: ""
+    description: "Optional SQLite ledger & memory directory (defaults to <HERMES_HOME>/hermes-router-state)."

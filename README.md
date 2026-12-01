@@ -82,7 +82,33 @@ Edit `config/models.toml` with your OpenAI-compatible endpoints (OpenRouter, Lit
 
 ## Integrating with Hermes Agent
 
-`hermes_router.adapters.hermes` provides two zero-framework bridge classes:
+### Option A: Native Hermes Plugin (Recommended — Frontend UI + Host Credentials)
+
+`hermes-router` ships with a native Hermes Agent Plugin v2 manifest (`plugin.yaml` + root `__init__.py` + `hermes_router/hermes_plugin.py`):
+
+```bash
+hermes plugins install https://github.com/fitzzzz-z/hermes-router
+```
+
+Or copy/clone this repository directly into `~/.hermes/plugins/hermes-router` and enable it in **Hermes Desktop → Plugins**.
+
+Once enabled, Hermes Desktop automatically exposes:
+1. **Models → Auxiliary Models** — 4 model dropdown slots (reusing your already authenticated Hermes providers, no duplicate API keys needed):
+   - `router_cheap_worker` (*Router: Cheap Worker*)
+   - `router_mid_worker` (*Router: Mid Worker*)
+   - `router_frontier_worker` (*Router: Frontier Worker*)
+   - `router_reviewer` (*Router: Independent Reviewer*)
+2. **Plugins → Hermes Router → Settings** — visual form generated from `plugin.yaml` `config_schema` (`run_budget_usd`, `default_node_budget_usd`, `max_parallel_nodes`, `min_files_for_dag`, `require_distinct_reviewer`, `pass_rate_floor`, etc., plus optional `models_config_path` / `routing_config_path` overrides).
+3. **Agent Tools & Slash Command**:
+   - Tools: `router_plan_check`, `router_dispatch`, `router_report`
+   - Chat command: `/router status`, `/router tiers`, `/router report [run_id]`
+   - CLI: `hermes router status`, `hermes router report`
+
+Pricing & context limits for models selected in Auxiliary Models are automatically resolved from Hermes's `models_dev_cache.json` (with safe tier defaults when offline).
+
+### Option B: Python Library Bridge
+
+`hermes_router.adapters.hermes` also provides two zero-framework bridge classes for custom integrations:
 
 ```python
 from hermes_router.config import load_app_config
