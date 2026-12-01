@@ -212,12 +212,24 @@ class TestM3ReportAndHermes(unittest.TestCase):
     def test_pre_push_repository_hygiene_and_secret_scan(self) -> None:
         """Verify zero real secrets, zero host home paths, and no tracked runtime artifacts."""
         scrubber = SecretScrubber()
-        tracked = subprocess.check_output(["git", "ls-files"], cwd=str(ROOT), text=True).splitlines()
-        # Include untracked non-ignored files too (like M3 files before commit)
-        others = subprocess.check_output(
-            ["git", "ls-files", "--others", "--exclude-standard"], cwd=str(ROOT), text=True
-        ).splitlines()
-        candidates = sorted(set(tracked + others))
+        if (ROOT / ".git").exists():
+            tracked = subprocess.check_output(["git", "ls-files"], cwd=str(ROOT), text=True).splitlines()
+            others = subprocess.check_output(
+                ["git", "ls-files", "--others", "--exclude-standard"], cwd=str(ROOT), text=True
+            ).splitlines()
+            candidates = sorted(set(tracked + others))
+        else:
+            candidates = sorted(
+                str(p.relative_to(ROOT))
+                for p in ROOT.rglob("*")
+                if p.is_file()
+                and not any(
+                    part in (".venv", "__pycache__", ".worktrees", "state", ".git")
+                    for part in p.parts
+                )
+                and not p.name.startswith("._")
+                and p.name != ".DS_Store"
+            )
         self.assertTrue(candidates)
 
         for rel in candidates:
