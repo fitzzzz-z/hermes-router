@@ -15,6 +15,7 @@ from .gateway import OpenAICompatGateway
 from .memory import SQLiteMemoryProvider
 from .models import ModelRegistry
 from .planner import validate_and_build_dag
+from .report import generate_roi_report
 from .router import CostRouter, DAGOrchestrator
 from .verifier import HybridVerifier, WorktreeNodeExecutor
 from .worktree import WorktreeManager
@@ -197,6 +198,18 @@ def _cmd_stats(args: argparse.Namespace) -> int:
         memory.close()
 
 
+def _cmd_report(args: argparse.Namespace) -> int:
+    cfg = load_app_config(args.models, args.routing)
+    base_dir = Path(args.routing).resolve().parent.parent
+    db_path = Path(args.db) if args.db else (base_dir / cfg.routing_cfg.storage.sqlite_path)
+    rep = generate_roi_report(db_path, run_id=args.run_id)
+    if args.format == "markdown":
+        print(rep.to_markdown(), end="")
+    else:
+        print(json.dumps(rep.to_dict(), ensure_ascii=False, indent=2))
+    return 0 if rep.ledger_reconciled else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="hermes-router", description="Multi-model DAG router with Hermes memory")
     sub = p.add_subparsers(dest="command", required=True)
@@ -239,6 +252,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_st.add_argument("--db", default=None)
     p_st.add_argument("--task-type", required=True)
     p_st.set_defaults(func=_cmd_stats)
+
+    p_rep = sub.add_parser("report", help="Generate reconciled Decimal ROI & model performance report")
+    p_rep.add_argument("--models", required=True)
+    p_rep.add_argument("--routing", required=True)
+    p_rep.add_argument("--db", default=None)
+    p_rep.add_argument("--run-id", default=None)
+    p_rep.add_argument("--format", choices=("json", "markdown"), default="json")
+    p_rep.set_defaults(func=_cmd_report)
 
     return p
 
