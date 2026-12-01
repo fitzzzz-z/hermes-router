@@ -1,0 +1,31 @@
+# Runtime & credentials (never commit)
+.env
+.env.*
+!.env.example
+config/models.toml
+config/routing.toml
+
+# SQLite databases & local state
+state/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+
+# Local private Hermes memory snapshots
+memories/local/
+
+# Isolated worktrees & Python environments
+.worktrees/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# OS noise
+.DS_Store
+._*
+Thumbs.db

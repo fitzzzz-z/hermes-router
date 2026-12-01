@@ -1,0 +1,58 @@
+# hermes-router 路由策略、预算、验收与 Hermes 记忆层配置模板
+# 复制为 config/routing.toml 按需调整；所有参数外置，不写死在代码中。
+
+[schema]
+version = "1.0"
+
+[storage]
+sqlite_path = "state/router.sqlite"
+worktree_root = ".worktrees"
+keep_failed_worktrees = true      # 失败熔断时保留现场以便人工排查
+
+[gatekeeper]
+# 达到以下任一规模条件时触发 DAG 拆分，否则单模型直通
+min_files_for_dag = 3
+min_prompt_chars_for_dag = 400
+min_estimated_subtasks_for_dag = 2
+default_mode = "auto"             # auto | direct | dag
+planner_required_traits = ["planning", "reasoning"]
+planner_min_tier = "frontier"
+
+[routing]
+# 历史实绩与先验融合参数（样本数不足时平滑过渡，防止冷启动抖动）
+min_samples_for_empirical = 5
+prior_weight_samples = 3
+pass_rate_floor = "0.25"          # 计算期望成本时的分母下限，防极端放大
+max_parallel_nodes = 3
+
+[escalation]
+max_same_tier_retries = 1         # 同档带失败日志最多自修次数
+max_tier_escalations = 2          # 最多向上跨档升级次数
+max_escalation_tier = "frontier"
+
+[budget]
+default_run_budget_usd = "2.00"   # 单次整任务硬预算上限（Decimal）
+default_node_budget_usd = "0.50"  # 单节点硬预算上限
+baseline_tier_for_roi = "frontier" # 用于估算“若全用顶配模型需花多少钱”的对照档位
+
+[verifier]
+enable_scope_check = true         # 强制校验 diff 落在 write_scope 内
+enable_secret_scan = true         # 强制扫描 diff 中疑似密钥
+enable_independent_llm_review = true
+require_distinct_reviewer_model = true  # 禁止执行模型自审
+reviewer_required_traits = ["code_review"]
+reviewer_min_tier = "balanced"
+verify_command_timeout_seconds = 120
+
+[memory]
+# Hermes 兼容双层记忆配置
+enabled = true
+snapshot_dir = "memories/local"   # 个人运行期记忆目录（已加入 .gitignore）
+# 热层静态快照字符上限（启动时冻结，保障各家 Prompt Cache 稳定命中）
+soul_max_chars = 1600
+user_max_chars = 1400
+memory_max_chars = 2400
+# 冷层 SQLite FTS5 预取上限
+prefetch_top_k = 5
+prefetch_max_chars = 2000
+scrub_secrets_on_write = true     # 强制开启写入前密钥脱敏

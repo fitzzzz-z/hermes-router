@@ -1,0 +1,99 @@
+# hermes-router 声明式模型注册表模板
+# 使用方式：复制为 config/models.toml 并填入你实际可用的模型、端点与单价。
+# 真实 config/models.toml 已被 .gitignore 忽略，绝不提交密钥到 Git。
+
+[schema]
+version = "1.0"
+# 逻辑能力档位从低到高排序（路由器按此顺序执行 Escalation 自动升级）
+tier_order = ["cheap", "balanced", "frontier"]
+
+# ============================================================================
+# 示例 Provider 端点（统一标准 OpenAI-compatible HTTP 接口）
+# ============================================================================
+
+[providers.openrouter]
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+extra_headers = { "X-Title" = "hermes-router" }
+
+[providers.local_ollama]
+base_url = "http://127.0.0.1:11434/v1"
+api_key_env = "OLLAMA_API_KEY"   # 本地端点可设为任意占位值或空
+
+[providers.custom_openai_compat]
+base_url = "https://api.example.com/v1"
+api_key_env = "CUSTOM_LLM_API_KEY"
+
+# ============================================================================
+# 示例逻辑模型条目（以下名称与单价均为可替换占位，不写死在代码中）
+# 计费单价使用字符串以供 Decimal 精确解析，单位：USD / 1M tokens
+# ============================================================================
+
+[models.fast_cheap_coder]
+provider = "openrouter"
+model_name = "replace-with-your-cheap-coding-model"
+tier = "cheap"
+traits = ["coding", "fast_edit", "test_gen"]
+prior_pass_rate = "0.72"          # 冷启动先验通过率（有历史样本后自动平滑替换为实绩）
+max_context_tokens = 128000
+max_output_tokens = 8192
+max_concurrency = 4
+timeout_seconds = 60
+fallback_models = ["balanced_coder"]
+
+[models.fast_cheap_coder.pricing]
+input_per_1m = "0.20"
+cached_input_per_1m = "0.05"
+output_per_1m = "0.60"
+
+[models.balanced_coder]
+provider = "openrouter"
+model_name = "replace-with-your-balanced-coding-model"
+tier = "balanced"
+traits = ["coding", "fast_edit", "test_gen", "code_review", "refactor", "long_context"]
+prior_pass_rate = "0.86"
+max_context_tokens = 200000
+max_output_tokens = 16384
+max_concurrency = 3
+timeout_seconds = 120
+fallback_models = ["frontier_reasoner"]
+
+[models.balanced_coder.pricing]
+input_per_1m = "1.50"
+cached_input_per_1m = "0.30"
+output_per_1m = "6.00"
+
+[models.frontier_reasoner]
+provider = "custom_openai_compat"
+model_name = "replace-with-your-frontier-reasoning-model"
+tier = "frontier"
+traits = ["planning", "reasoning", "coding", "code_review", "refactor", "long_context"]
+prior_pass_rate = "0.94"
+max_context_tokens = 200000
+max_output_tokens = 32768
+max_concurrency = 2
+timeout_seconds = 180
+fallback_models = ["balanced_coder"]
+
+[models.frontier_reasoner.pricing]
+input_per_1m = "5.00"
+cached_input_per_1m = "1.00"
+output_per_1m = "20.00"
+
+[models.local_worker]
+provider = "local_ollama"
+model_name = "replace-with-local-model"
+tier = "cheap"
+traits = ["fast_edit", "test_gen"]
+prior_pass_rate = "0.65"
+max_context_tokens = 65536
+max_output_tokens = 4096
+max_concurrency = 1
+timeout_seconds = 90
+enabled = false                   # 按需开启本地模型
+fallback_models = ["fast_cheap_coder"]
+
+[models.local_worker.pricing]
+input_per_1m = "0.00"
+cached_input_per_1m = "0.00"
+output_per_1m = "0.00"
