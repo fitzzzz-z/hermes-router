@@ -933,9 +933,15 @@ class HermesRouterPluginRuntime:
             lines = [
                 "## Hermes Router Policy",
                 (
-                    f"For single-file or small edits (<{cfg.routing_cfg.gatekeeper.min_files_for_dag} files), "
-                    "work directly. For multi-file parallel work or tasks requiring cross-model verification, "
-                    "call `router_plan_check` then `router_dispatch` (Git worktree isolation + 3-gate verifier)."
+                    "Tier L0 Anchor: buy judgment with frontier/pro models, throughput with cheap models, "
+                    "and write deterministic scripts before calling LLMs for fixed rules. "
+                    "Default to NOT executing medium/large mismatched work (bulk loops, long boilerplate, "
+                    "or high-risk overreach); propose a role-aligned split first (exempt trivial 1-turn tasks). "
+                    "Verify live /models pricing on new providers; alert at 3x daily baseline, hard-stop at 5x."
+                ),
+                (
+                    f"Single-file/small edits (<{cfg.routing_cfg.gatekeeper.min_files_for_dag} files): work directly. "
+                    "Multi-file parallel work or cross-model review: call `router_plan_check` then `router_dispatch`."
                 ),
                 f"Active slots: {slot_bits}. Run budget cap: ${cfg.routing_cfg.budget.default_run_budget_usd}.",
             ]

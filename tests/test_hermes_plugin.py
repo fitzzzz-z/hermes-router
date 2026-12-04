@@ -262,6 +262,9 @@ class TestHermesNativePlugin(unittest.TestCase):
 
             prompt_sec = runtime.build_system_prompt_section({})
             self.assertIn("Hermes Router Policy", prompt_sec)
+            self.assertIn("Tier L0 Anchor", prompt_sec)
+            self.assertIn("3x", prompt_sec)
+            self.assertIn("5x", prompt_sec)
             self.assertLessEqual(len(prompt_sec), 900)
 
 
