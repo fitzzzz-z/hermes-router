@@ -1,5 +1,7 @@
 # hermes-router
 
+[![Tests](https://github.com/fitzzzz-z/hermes-router/actions/workflows/tests.yml/badge.svg)](https://github.com/fitzzzz-z/hermes-router/actions/workflows/tests.yml)
+
 A zero-dependency, configuration-driven **multi-model task router & parallel DAG dispatcher** with a **Hermes-compatible two-tier memory layer** (`SOUL / USER / MEMORY` frozen snapshots + SQLite WAL/FTS5 + empirical routing ledger).
 
 Built to solve one practical problem: **manage multiple LLM providers through a single entry point**, route small tasks directly without orchestration overhead, split large multi-file coding tasks into isolated parallel Git worktrees by model capability and price, verify outputs through a 3-gate hybrid verifier, and feed real pass-rate & rework costs back into future routing decisions.
